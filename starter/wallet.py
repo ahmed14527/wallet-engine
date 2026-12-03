@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
 from enum import Enum
 from types import MappingProxyType
@@ -248,7 +248,7 @@ class WalletEngine:
         *,
         base_currency: Currency | str = Currency.USD,
         idempotency_ttl: timedelta = timedelta(hours=24),
-        daily_limit_tz: timezone = timezone.utc,
+        daily_limit_tz: tzinfo = timezone.utc,  # datetime.timezone or zoneinfo.ZoneInfo
     ) -> None:
         """Initialize an empty multi-currency wallet engine."""
 
@@ -261,7 +261,7 @@ class WalletEngine:
         raise NotImplementedError("not implemented")
 
     @property
-    def daily_limit_tz(self) -> timezone:
+    def daily_limit_tz(self) -> tzinfo:
         raise NotImplementedError("not implemented")
 
     def create_account(

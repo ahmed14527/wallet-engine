@@ -992,9 +992,16 @@ class CrossFeatureConsistencyTests(unittest.TestCase):
         )
         self.assertEqual(eng.get_daily_usage("alice", day2_spend), Decimal("40.00"))
 
-        # Expire Day 1's hold on Day 2: must refund Day 1 (80 -> 0) and leave Day 2 at 40.00!
-        expired = eng.expire_holds(day2_expire)
-        self.assertEqual(len(expired), 1)
+        # Lazy expiration: the Day 2 transfer from alice expired her due Day 1 hold as part
+        # of the same commit (one version bump), refunding Day 1 only (80 -> 0).
+        hold = eng.get_hold("H-1")
+        self.assertEqual(hold.status, HoldStatus.EXPIRED)
+        self.assertEqual(hold.resolved_at, day2_spend)
+        self.assertEqual(eng.get_account("alice").version, 2)
+        self.assertEqual(eng.get_daily_usage("alice", day1), Decimal("0.00"))
+        # A later global sweep finds nothing left to expire and bumps nothing.
+        self.assertEqual(eng.expire_holds(day2_expire), ())
+        self.assertEqual(eng.get_account("alice").version, 2)
         self.assertEqual(eng.get_daily_usage("alice", day1), Decimal("0.00"))
         self.assertEqual(eng.get_daily_usage("alice", day2_expire), Decimal("40.00"))
 
@@ -1003,13 +1010,13 @@ class CrossFeatureConsistencyTests(unittest.TestCase):
             eng.execute_transfers(
                 "t-d2-over",
                 [{"from": "alice", "to": "bob", "amount": Decimal("60.01"), "currency": "USD"}],
-                {"alice": 3, "bob": 1},
+                {"alice": 2, "bob": 1},
                 day2_expire,
             )
         eng.execute_transfers(
             "t-d2-ok",
             [{"from": "alice", "to": "bob", "amount": Decimal("60.00"), "currency": "USD"}],
-            {"alice": 3, "bob": 1},
+            {"alice": 2, "bob": 1},
             day2_expire,
         )
         self.assertEqual(eng.get_daily_usage("alice", day2_expire), Decimal("100.00"))
@@ -1885,9 +1892,12 @@ class HoldRetryAndPartialHoldTests(unittest.TestCase):
         )
         self.assertEqual(eng.get_daily_usage("alice", day2), Decimal("15.00"))
 
-        # Expire remaining 40.00 EUR on Day 2: refunds remaining 44.20 USD to Day 1 ONLY
-        expired = eng.expire_holds(day2)
-        self.assertEqual(len(expired), 1)
+        # The Day 2 transfer lazily expired the remaining 40.00 EUR (refunding the
+        # remaining 44.20 USD to Day 1 ONLY) inside its own commit; a later sweep is a no-op.
+        self.assertEqual(eng.expire_holds(day2), ())
+        expired = (eng.get_hold("H-1"),)
+        self.assertEqual(expired[0].resolved_at, day2)
+        self.assertEqual(eng.get_account("alice").version, 4)
         self.assertEqual(expired[0].status, HoldStatus.EXPIRED)
         self.assertEqual(expired[0].remaining_amount, Decimal("0.00"))
         self.assertEqual(expired[0].remaining_daily_limit_amount, Decimal("0.00"))
@@ -1962,7 +1972,10 @@ class HoldRetryAndPartialHoldTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# 8. Deterministic Seeded Property-Based / Randomized Invariant Tests (6,000 steps)
+# 8. Legacy seeded randomized invariant checker (6,000 steps).
+#    NOT an oracle: it tolerates WalletError outcomes without predicting them and runs the
+#    full invariant set every 10th step. The independent shadow oracle that predicts every
+#    outcome and compares full state after every step lives in tests/test_wallet_oracle.py.
 # ---------------------------------------------------------------------------
 
 
@@ -2294,7 +2307,7 @@ class PropertyAndRandomizedInvariantTests(unittest.TestCase):
                 except WalletError:
                     pass
 
-                # Check invariants every step (6,000 checks total)
+                # Full invariants every 10th step; core balance checks on every step.
                 if step % 10 == 0 or step == 1499:
                     self._assert_all_invariants(
                         eng, initial_balances, account_ids, seen_days, transfer_daily_usage

@@ -1,10 +1,10 @@
 {
   "author": "Ahmed Shawky",
   "task": "wallet-engine",
-  "date": "2026-12-03",
+  "date": "2026-12-04",
   "language": "Python",
   "language_version": "3.11",
   "topic": "Multi-currency transactions, holds with partial capture/release and expiration, daily limits, expiring idempotency, and optimistic concurrency",
   "ai_tools_used": "V1 (2026-11-26):\nGemini was used to review the test suite for edge-case coverage and mutant selection, and to assist with documentation. The original 43 core tests and base files were preserved and adapted for V2.\n\nV2 Remediation and Hardening (2026-12-03):\nAn AI coding assistant was used as an independent auditor and stress-testing assistant. Its primary role was to rigorously challenge the implementation and identify weaknesses through edge-case analysis, cross-feature testing, and correctness reviews, rather than simply generate code.\n\nAI assistance was used to audit the package and review fixes involving Decimal precision and available-balance calculations, large-exponent handling, daily-limit zero-rounding, and create_hold idempotent-retry behavior. It also assisted with reviewing partial hold capture/release, expanding regression coverage, developing approximately 6,000-step randomized tests, re-synchronizing all eight mutants, and aligning PROMPT.md, EXPLANATION.md, and RUN.md with the final implementation.\n\nThe purpose of this process was to stress-test the solution, evaluate its correctness and complexity, identify weaknesses that could prevent it from meeting the required HARD 1/3 difficulty level, and improve its reliability. Changes were verified against the available tests and mutation checks before being retained. The final difficulty classification remains subject to AI Labs' independent evaluation.",
-  "hours_spent": 18
+  "hours_spent": 58
 }
